@@ -1,0 +1,1908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Placement Readiness Predictor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Explainable, browser-based student placement readiness estimator built as a Data Science internship project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* PlaceReady — Placement Readiness Predictor
+   Layout: deep-blue header band with KPI strip, then a two-column work area
+   (form | result), a charts + model row, and a full-width history table. */
+
+:root {
+  /* Color tokens (light) */
+  --bg: #f3f6fc;
+  --surface: #ffffff;
+  --surface-2: #eef3fb;
+  --border: #dae3f1;
+  --fg: #0e1c3a;
+  --muted: #5b6b8b;
+  --primary: #1f4fd6;
+  --primary-hover: #1a43b8;
+  --primary-soft: #e4ecfd;
+  --primary-ink: #ffffff;
+  --hero-from: #0d2a6b;
+  --hero-to: #1d4ed8;
+  --hero-fg: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.74);
+  --hero-tile: rgba(255, 255, 255, 0.09);
+  --hero-tile-border: rgba(255, 255, 255, 0.18);
+  --ok: #0d8a5c;
+  --ok-soft: #e1f4eb;
+  --warn: #b25c07;
+  --warn-soft: #fcf0df;
+  --bad: #c42b31;
+  --bad-soft: #fce7e7;
+  --focus: #6c95ff;
+  --shadow: 0 1px 2px rgba(14, 28, 58, 0.05), 0 8px 24px -12px rgba(14, 28, 58, 0.14);
+
+  /* Type tokens */
+  --font-display: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1325;
+    --surface: #101c35;
+    --surface-2: #15244a;
+    --border: #22345a;
+    --fg: #e5ecfa;
+    --muted: #93a3c5;
+    --primary: #6d9bff;
+    --primary-hover: #8cb0ff;
+    --primary-soft: #1a2d58;
+    --primary-ink: #071028;
+    --hero-from: #0a1a40;
+    --hero-to: #173a93;
+    --hero-fg: #ffffff;
+    --hero-muted: rgba(229, 236, 250, 0.72);
+    --hero-tile: rgba(255, 255, 255, 0.06);
+    --hero-tile-border: rgba(255, 255, 255, 0.14);
+    --ok: #3cc98f;
+    --ok-soft: #0f3326;
+    --warn: #f0a24a;
+    --warn-soft: #3a2810;
+    --bad: #ff7b7f;
+    --bad-soft: #3d171b;
+    --focus: #8cb0ff;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0a1325;
+  --surface: #101c35;
+  --surface-2: #15244a;
+  --border: #22345a;
+  --fg: #e5ecfa;
+  --muted: #93a3c5;
+  --primary: #6d9bff;
+  --primary-hover: #8cb0ff;
+  --primary-soft: #1a2d58;
+  --primary-ink: #071028;
+  --hero-from: #0a1a40;
+  --hero-to: #173a93;
+  --hero-fg: #ffffff;
+  --hero-muted: rgba(229, 236, 250, 0.72);
+  --hero-tile: rgba(255, 255, 255, 0.06);
+  --hero-tile-border: rgba(255, 255, 255, 0.14);
+  --ok: #3cc98f;
+  --ok-soft: #0f3326;
+  --warn: #f0a24a;
+  --warn-soft: #3a2810;
+  --bad: #ff7b7f;
+  --bad-soft: #3d171b;
+  --focus: #8cb0ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+p { margin: 0; }
+img, svg { max-width: 100%; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Header band ---------- */
+.hero {
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
+  padding-bottom: 76px;
+  background:
+    radial-gradient(1200px 400px at 85% -10%, rgba(255, 255, 255, 0.12), transparent 60%),
+    linear-gradient(135deg, var(--hero-from), var(--hero-to));
+  color: var(--hero-fg);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding-block: 4px 28px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { display: inline-flex; color: #ffffff; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text strong { font-family: var(--font-display); font-size: 18px; font-weight: 800; letter-spacing: 0.01em; }
+.brand-text span { font-size: 12.5px; color: var(--hero-muted); }
+
+.sim-badge {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--hero-tile);
+  border: 1px solid var(--hero-tile-border);
+  color: var(--hero-fg);
+}
+
+.hero-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px 48px;
+  align-items: end;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hero-muted);
+  margin-bottom: 10px;
+}
+
+.hero h1 {
+  font-size: clamp(1.7rem, 1.1rem + 2.2vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.12;
+  margin-bottom: 12px;
+}
+
+.lede { color: var(--hero-muted); max-width: 60ch; font-size: 15.5px; }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.kpi {
+  background: var(--hero-tile);
+  border: 1px solid var(--hero-tile-border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.kpi dt {
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hero-muted);
+}
+
+.kpi dd {
+  margin: 4px 0 0;
+  font-family: var(--font-data);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Main layout ---------- */
+.main {
+  margin-top: -52px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 40px;
+}
+
+.grid-top {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.grid-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.card-head h2 { font-size: 18px; font-weight: 700; }
+.card-sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 24px 0 10px;
+}
+
+/* ---------- Form ---------- */
+.form-card { display: flex; flex-direction: column; gap: 16px; }
+.form-card .card-head { margin-bottom: 2px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.field label, .field legend {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  padding: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.field legend { margin-bottom: 6px; width: 100%; }
+
+.hint { font-weight: 500; color: var(--muted); font-size: 12.5px; font-family: var(--font-data); }
+
+input[type="text"], input[type="number"], input[type="search"] {
+  width: 100%;
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input[type="number"] { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.field.invalid input[type="text"], .field.invalid input[type="number"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px var(--bad-soft);
+}
+.field.valid input[type="text"], .field.valid input[type="number"] { border-color: var(--ok); }
+
+.field-error { color: var(--bad); font-size: 12.5px; font-weight: 500; min-height: 0; }
+.field-error:empty { display: none; }
+
+.score-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; align-items: center; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--primary) var(--fill, 60%), var(--surface-2) var(--fill, 60%));
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--primary);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  gap: 4px;
+}
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label {
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s;
+}
+.segmented input:checked + label { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(14, 28, 58, 0.12); }
+.segmented input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 1px; }
+.field.invalid .segmented { border-color: var(--bad); }
+
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14.5px;
+  border-radius: var(--radius-sm);
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.05s;
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn-sm { padding: 7px 12px; font-size: 13px; }
+.btn-primary { background: var(--primary); color: var(--primary-ink); flex: 1 1 auto; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-ghost { background: var(--surface); color: var(--primary); border-color: var(--border); }
+.btn-ghost:hover { background: var(--primary-soft); border-color: var(--primary-soft); }
+.btn-danger-ghost { background: var(--surface); color: var(--bad); border-color: var(--border); }
+.btn-danger-ghost:hover { background: var(--bad-soft); border-color: var(--bad-soft); }
+.btn-danger { background: var(--bad); color: #ffffff; }
+.btn-danger:hover { filter: brightness(0.93); }
+
+/* ---------- Result ---------- */
+.tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px dashed var(--warn);
+}
+
+.result-summary {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+  padding: 18px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.gauge { position: relative; width: 148px; height: 148px; }
+.gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.gauge-track { fill: none; stroke: var(--border); stroke-width: 11; }
+.gauge-fill {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-dasharray: 326.73;
+  stroke-dashoffset: 326.73;
+  transition: stroke-dashoffset 0.9s cubic-bezier(.2, .8, .2, 1), stroke 0.3s;
+}
+.gauge-tick { stroke: var(--fg); stroke-width: 2.5; opacity: 0.55; }
+.gauge-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.gauge-value { font-family: var(--font-data); font-size: 34px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge-unit { font-size: 12px; color: var(--muted); margin-top: 4px; font-family: var(--font-data); }
+
+.summary-label { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.status-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.status-pill.ready { background: var(--ok-soft); color: var(--ok); }
+.status-pill.improve { background: var(--warn-soft); color: var(--warn); }
+
+.summary-explain { margin-top: 10px; font-size: 14px; color: var(--fg); max-width: 62ch; }
+.gate-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.gate-list li { font-size: 13px; color: var(--bad); display: flex; gap: 6px; align-items: baseline; }
+.gate-list li::before { content: "\2715"; font-size: 11px; }
+
+/* Factor table */
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+thead th {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  background: var(--surface);
+}
+.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.factor-table { min-width: 560px; }
+.factor-table td:first-child { font-weight: 600; white-space: nowrap; }
+.factor-table tfoot th, .factor-table tfoot td { border-bottom: 0; font-weight: 700; padding-top: 12px; }
+.factor-table tfoot td { font-size: 16px; color: var(--primary); }
+.col-bar { width: 32%; }
+
+.meter { display: flex; align-items: center; gap: 10px; }
+.meter-track { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); position: relative; overflow: hidden; min-width: 70px; }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--primary); transition: width 0.7s ease; }
+.meter-fill.strong { background: var(--ok); }
+.meter-fill.moderate { background: var(--warn); }
+.meter-fill.weak { background: var(--bad); }
+.meter-val { font-family: var(--font-data); font-size: 13px; width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chip.strong { background: var(--ok-soft); color: var(--ok); }
+.chip.moderate { background: var(--warn-soft); color: var(--warn); }
+.chip.weak { background: var(--bad-soft); color: var(--bad); }
+.chip.sample { background: var(--primary-soft); color: var(--primary); margin-left: 6px; font-size: 11px; }
+
+/* Suggestions */
+.suggestions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.suggestions li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.sug-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 13px; font-family: var(--font-display);
+}
+.sug-icon.weak { background: var(--bad-soft); color: var(--bad); }
+.sug-icon.moderate { background: var(--warn-soft); color: var(--warn); }
+.sug-icon.strong { background: var(--ok-soft); color: var(--ok); }
+.sug-title { font-weight: 600; font-size: 14px; }
+.sug-body { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+
+.disclaimer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--fg);
+  font-size: 13px;
+}
+.disclaimer svg { flex-shrink: 0; color: var(--primary); margin-top: 2px; }
+
+/* ---------- Charts & model ---------- */
+.chart-card, .model-card { display: flex; flex-direction: column; }
+.chart-box { position: relative; height: 290px; width: 100%; }
+.chart-square { height: 290px; }
+.chart-fallback {
+  height: 100%;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  color: var(--muted); font-size: 13.5px; padding: 12px;
+  border: 1px dashed var(--border); border-radius: var(--radius-sm);
+}
+
+.weight-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 14px; }
+.weight-bar span { display: block; height: 100%; }
+
+.weight-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.weight-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.weight-list .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.weight-list .w-name { flex: 1; }
+.weight-list .w-val { font-family: var(--font-data); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.formula {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+.formula code { font-family: var(--font-data); font-size: 12px; white-space: nowrap; color: var(--fg); }
+
+.rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.rules strong { color: var(--fg); }
+
+/* ---------- History ---------- */
+.history-head { align-items: center; }
+.history-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.search {
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 0 10px; background: var(--surface); color: var(--muted);
+}
+.search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.search input { border: 0; padding: 7px 0; font-size: 13.5px; width: 160px; background: transparent; }
+.search input:focus { box-shadow: none; border: 0; }
+
+.confirm-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 14px; margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bad-soft); border: 1px solid var(--bad);
+  color: var(--fg); font-size: 14px; font-weight: 500;
+}
+.confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.history-chart-box { position: relative; height: 200px; margin-bottom: 14px; }
+
+.history-table { min-width: 860px; }
+.history-table tbody tr { transition: background 0.12s; }
+.history-table tbody tr:hover { background: var(--surface-2); }
+.history-table td.name { font-weight: 600; white-space: nowrap; }
+.history-table td.date { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.history-table .score-cell { font-weight: 600; }
+.row-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.icon-btn {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  border-radius: 7px; padding: 5px 8px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600;
+}
+.icon-btn:hover { background: var(--primary-soft); color: var(--primary); }
+.icon-btn.del:hover { background: var(--bad-soft); color: var(--bad); }
+
+.result-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.result-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.result-badge.ready { color: var(--ok); }
+.result-badge.improve { color: var(--warn); }
+
+tr.highlight { animation: flash 1.6s ease; }
+@keyframes flash { 0% { background: var(--primary-soft); } 100% { background: transparent; } }
+
+.empty-state { text-align: center; padding: 28px 16px 12px; color: var(--muted); }
+.empty-state svg { color: var(--border); margin-bottom: 8px; }
+.empty-title { font-weight: 700; color: var(--fg); font-family: var(--font-display); }
+.empty-sub { font-size: 13.5px; margin-top: 4px; }
+
+/* ---------- Footer ---------- */
+.footer { border-top: 1px solid var(--border); background: var(--surface); }
+.footer-inner {
+  padding-block: 18px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px;
+  font-size: 12.5px; color: var(--muted);
+}
+
+/* ---------- Toasts ---------- */
+.toast-stack {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 10px;
+  z-index: 50;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  box-shadow: 0 12px 32px -10px rgba(10, 20, 45, 0.35);
+  font-size: 14px;
+  animation: toastIn 0.25s ease;
+}
+.toast.success { border-left-color: var(--ok); }
+.toast.error { border-left-color: var(--bad); }
+.toast.leaving { animation: toastOut 0.2s ease forwards; }
+.toast-icon {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: #ffffff; background: var(--primary);
+}
+.toast.success .toast-icon { background: var(--ok); }
+.toast.error .toast-icon { background: var(--bad); }
+.toast-title { font-weight: 700; }
+.toast-msg { color: var(--muted); font-size: 13px; margin-top: 1px; }
+.toast-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
+
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .grid-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-wide { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .hero-body { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grid-top { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .grid-charts { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 18px; }
+  .result-summary { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .summary-explain { margin-inline: auto; }
+  .gate-list li { justify-content: center; }
+  .history-tools { width: 100%; }
+  .search { flex: 1 1 100%; }
+  .search input { width: 100%; }
+  .hero { padding-bottom: 68px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="topbar" aria-label="Application">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".16"/><path d="M8 22l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="10" r="2.4" fill="currentColor"/></svg>
+        </span>
+        <div class="brand-text">
+          <strong>PlaceReady</strong>
+          <span>Placement Readiness Predictor</span>
+        </div>
+      </div>
+      <span class="sim-badge" title="Scores come from a fixed weighted formula, not from real hiring data">Simulated estimates &middot; not a hiring prediction</span>
+    </nav>
+
+    <div class="hero-body">
+      <div class="hero-text">
+        <p class="eyebrow">Data Science Internship Project</p>
+        <h1>Student Placement Readiness Dashboard</h1>
+        <p class="lede">Enter a student's academic and skill profile to get an explainable readiness score, a factor-by-factor breakdown and targeted suggestions. Everything runs in your browser; nothing is sent to a server.</p>
+      </div>
+      <dl class="kpis" aria-label="History summary">
+        <div class="kpi"><dt>Students assessed</dt><dd id="kpiCount">0</dd></div>
+        <div class="kpi"><dt>Average readiness</dt><dd id="kpiAvg">&ndash;</dd></div>
+        <div class="kpi"><dt>Ready rate</dt><dd id="kpiRate">&ndash;</dd></div>
+        <div class="kpi"><dt>Highest score</dt><dd id="kpiTop">&ndash;</dd></div>
+      </dl>
+    </div>
+  </div>
+</header>
+
+<main class="wrap main">
+
+  <section class="grid-top">
+    <!-- ============ Input form ============ -->
+    <form class="card form-card" id="studentForm" novalidate autocomplete="off">
+      <div class="card-head">
+        <div>
+          <h2>Student profile</h2>
+          <p class="card-sub">All fields are required.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="fillSampleBtn">Fill sample student</button>
+      </div>
+
+      <div class="field">
+        <label for="studentName">Student name</label>
+        <input type="text" id="studentName" name="name" maxlength="50" placeholder="e.g. Priya Sharma" aria-describedby="err-name">
+        <p class="field-error" id="err-name" role="alert"></p>
+      </div>
+
+      <div class="field">
+        <label for="cgpa">CGPA <span class="hint">0.00 &ndash; 10.00</span></label>
+        <input type="number" id="cgpa" name="cgpa" min="0" max="10" step="0.01" inputmode="decimal" placeholder="e.g. 8.25" aria-describedby="err-cgpa">
+        <p class="field-error" id="err-cgpa" role="alert"></p>
+      </div>
+
+      <div class="field score-field">
+        <label for="aptitude">Aptitude score <span class="hint">0 &ndash; 100</span></label>
+        <div class="score-row">
+          <input type="range" id="aptitudeRange" min="0" max="100" step="1" value="60" aria-label="Aptitude score slider" tabindex="-1">
+          <input type="number" id="aptitude" name="aptitude" min="0" max="100" step="1" inputmode="numeric" aria-describedby="err-aptitude">
+        </div>
+        <p class="field-error" id="err-aptitude" role="alert"></p>
+      </div>
+
+      <div class="field score-field">
+        <label for="technical">Technical skills score <span class="hint">0 &ndash; 100</span></label>
+        <div class="score-row">
+          <input type="range" id="technicalRange" min="0" max="100" step="1" value="60" aria-label="Technical skills score slider" tabindex="-1">
+          <input type="number" id="technical" name="technical" min="0" max="100" step="1" inputmode="numeric" aria-describedby="err-technical">
+        </div>
+        <p class="field-error" id="err-technical" role="alert"></p>
+      </div>
+
+      <div class="field score-field">
+        <label for="communication">Communication skills score <span class="hint">0 &ndash; 100</span></label>
+        <div class="score-row">
+          <input type="range" id="communicationRange" min="0" max="100" step="1" value="60" aria-label="Communication skills score slider" tabindex="-1">
+          <input type="number" id="communication" name="communication" min="0" max="100" step="1" inputmode="numeric" aria-describedby="err-communication">
+        </div>
+        <p class="field-error" id="err-communication" role="alert"></p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Internship experience</legend>
+        <div class="segmented" role="radiogroup" aria-describedby="err-internship">
+          <input type="radio" id="internYes" name="internship" value="yes">
+          <label for="internYes">Yes</label>
+          <input type="radio" id="internNo" name="internship" value="no">
+          <label for="internNo">No</label>
+        </div>
+        <p class="field-error" id="err-internship" role="alert"></p>
+      </fieldset>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="predictBtn">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 14l4-5 3 2.5L16 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Predict readiness
+        </button>
+        <button type="reset" class="btn btn-ghost" id="resetBtn">Reset</button>
+      </div>
+    </form>
+
+    <!-- ============ Result panel ============ -->
+    <section class="card result-card" id="resultPanel" aria-live="polite" aria-labelledby="resultTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="resultTitle">Readiness result</h2>
+          <p class="card-sub" id="resultMeta">&nbsp;</p>
+        </div>
+        <span class="tag" id="resultTag" hidden>Example &middot; not saved</span>
+      </div>
+
+      <div class="result-summary">
+        <div class="gauge" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle class="gauge-track" cx="60" cy="60" r="52"/>
+            <circle class="gauge-fill" id="gaugeFill" cx="60" cy="60" r="52"/>
+            <line class="gauge-tick" id="gaugeTick" x1="60" y1="2" x2="60" y2="16"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-value" id="scoreValue">0</span>
+            <span class="gauge-unit">/ 100</span>
+          </div>
+        </div>
+        <div class="summary-text">
+          <p class="summary-label">Placement Readiness Score</p>
+          <span class="status-pill" id="statusPill">&ndash;</span>
+          <p class="summary-explain" id="summaryExplain"></p>
+          <ul class="gate-list" id="gateList"></ul>
+        </div>
+      </div>
+
+      <h3 class="section-title">Skill analysis</h3>
+      <div class="table-scroll">
+        <table class="factor-table">
+          <thead>
+            <tr><th scope="col">Factor</th><th scope="col">Input</th><th scope="col" class="col-bar">Score (0&ndash;100)</th><th scope="col">Level</th><th scope="col" class="num">Weight</th><th scope="col" class="num">Points</th></tr>
+          </thead>
+          <tbody id="factorBody"></tbody>
+          <tfoot>
+            <tr><th scope="row" colspan="5">Readiness score</th><td class="num" id="factorTotal">0</td></tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <h3 class="section-title">Suggestions to improve</h3>
+      <ul class="suggestions" id="suggestionList"></ul>
+
+      <p class="disclaimer">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v5M10 6.2v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        This is a simulated estimate from a transparent weighted formula for learning and self-assessment. It is not an actual hiring prediction and does not reflect any company's selection process.
+      </p>
+    </section>
+  </section>
+
+  <!-- ============ Charts + model ============ -->
+  <section class="grid-charts">
+    <article class="card chart-card chart-wide">
+      <div class="card-head">
+        <div>
+          <h2>Skill score profile</h2>
+          <p class="card-sub">Each factor on a 0&ndash;100 scale against the 70-point readiness benchmark.</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="skillChart" aria-label="Bar chart of the current student's factor scores" role="img"></canvas></div>
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-head">
+        <div>
+          <h2>Student vs history</h2>
+          <p class="card-sub">Compared with the average of saved students.</p>
+        </div>
+      </div>
+      <div class="chart-box chart-square"><canvas id="radarChart" aria-label="Radar chart comparing student with history average" role="img"></canvas></div>
+    </article>
+
+    <article class="card model-card">
+      <div class="card-head">
+        <div>
+          <h2>How the score works</h2>
+          <p class="card-sub">A simple, explainable weighted model.</p>
+        </div>
+      </div>
+      <div class="weight-bar" id="weightBar" aria-hidden="true"></div>
+      <ul class="weight-list" id="weightList"></ul>
+      <div class="formula">
+        <code>Score = 0.30&middot;(CGPA&times;10) + 0.20&middot;Apt + 0.25&middot;Tech + 0.15&middot;Comm + 0.10&middot;Intern</code>
+      </div>
+      <ul class="rules">
+        <li><strong>Ready</strong> when the score is 70 or more <em>and</em> no eligibility gate fails.</li>
+        <li><strong>Gates:</strong> CGPA at least 6.0; aptitude, technical and communication each at least 50.</li>
+        <li><strong>Levels:</strong> Strong &ge; 75, Moderate 60&ndash;74, Weak &lt; 60. Internship counts 100 (Yes) or 0 (No).</li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- ============ History ============ -->
+  <section class="card history-card" aria-labelledby="historyTitle">
+    <div class="card-head history-head">
+      <div>
+        <h2 id="historyTitle">Result history</h2>
+        <p class="card-sub">Saved in this browser with localStorage. <span id="historyCount"></span></p>
+      </div>
+      <div class="history-tools">
+        <label class="search" for="historySearch">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input type="search" id="historySearch" placeholder="Search by name" aria-label="Search history by name">
+        </label>
+        <button type="button" class="btn btn-ghost btn-sm" id="loadSamplesBtn">Load sample records</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" id="clearHistoryBtn">Clear history</button>
+      </div>
+    </div>
+
+    <div class="confirm-bar" id="confirmBar" hidden role="alertdialog" aria-labelledby="confirmText">
+      <p id="confirmText">Delete all saved results from this browser? This cannot be undone.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="confirmClearBtn">Yes, clear history</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="cancelClearBtn">Cancel</button>
+      </div>
+    </div>
+
+    <div class="history-chart-box" id="historyChartWrap"><canvas id="historyChart" aria-label="Bar chart of readiness scores in history" role="img"></canvas></div>
+
+    <div class="table-scroll">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th scope="col">Student</th>
+            <th scope="col" class="num">CGPA</th>
+            <th scope="col" class="num">Apt</th>
+            <th scope="col" class="num">Tech</th>
+            <th scope="col" class="num">Comm</th>
+            <th scope="col">Internship</th>
+            <th scope="col" class="num">Score</th>
+            <th scope="col">Result</th>
+            <th scope="col">Assessed</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="historyEmpty" hidden>
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="8" y="10" width="32" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 20h18M15 27h12M15 34h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <p class="empty-title" id="emptyTitle">No saved results yet</p>
+      <p class="empty-sub" id="emptySub">Run a prediction or load the sample records to see the history table and chart.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <p>PlaceReady &middot; Student Placement Readiness Predictor &middot; Data Science Internship Project</p>
+    <p>Built with HTML, CSS, JavaScript and Chart.js. Results are simulated estimates.</p>
+  </div>
+</footer>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* PlaceReady — Student Placement Readiness Predictor
+ * Pure client-side logic: validation, an explainable weighted scoring model,
+ * result rendering, Chart.js charts and localStorage history.
+ * All results are simulated estimates, not real hiring predictions.
+ */
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. Model configuration
+   * ========================================================= */
+  const READY_THRESHOLD = 70;
+  const STORAGE_KEY = 'placeready_history_v1';
+  const MAX_HISTORY = 200;
+
+  const FACTORS = [
+    { key: 'cgpa',          label: 'CGPA',                  weight: 0.30, colorVar: '--primary' },
+    { key: 'aptitude',      label: 'Aptitude',              weight: 0.20, colorVar: '--focus' },
+    { key: 'technical',     label: 'Technical skills',      weight: 0.25, colorVar: '--ok' },
+    { key: 'communication', label: 'Communication',         weight: 0.15, colorVar: '--warn' },
+    { key: 'internship',    label: 'Internship experience', weight: 0.10, colorVar: '--muted' }
+  ];
+
+  // Eligibility gates: a student must pass all of them to be marked Ready.
+  const GATES = [
+    { key: 'cgpa',          min: 6.0, message: 'CGPA is below the 6.0 eligibility cut-off' },
+    { key: 'aptitude',      min: 50,  message: 'Aptitude score is below the minimum of 50' },
+    { key: 'technical',     min: 50,  message: 'Technical skills score is below the minimum of 50' },
+    { key: 'communication', min: 50,  message: 'Communication score is below the minimum of 50' }
+  ];
+
+  const SUGGESTIONS = {
+    cgpa: {
+      weak: ['Raise your CGPA', 'Prioritise core subjects in the remaining semesters, clear any backlogs early, and use previous question papers to target high-weight units. Many recruiters filter at 6.0–7.0 CGPA.'],
+      moderate: ['Protect and lift your CGPA', 'Aim for a steady upward trend in the coming semesters; a rising CGPA reads well on a resume and keeps you above company cut-offs.']
+    },
+    aptitude: {
+      weak: ['Build aptitude fundamentals', 'Practise 30–45 minutes daily on quantitative aptitude, logical reasoning and verbal ability. Take one timed mock test each week and review every wrong answer.'],
+      moderate: ['Improve speed and accuracy', 'Move to timed sectional tests, learn shortcut methods for percentages, ratios and time-and-work, and track your accuracy per topic.']
+    },
+    technical: {
+      weak: ['Strengthen technical skills', 'Revise DSA basics (arrays, strings, linked lists, sorting) and one programming language in depth. Solve 2–3 coding problems a day and build one small end-to-end project.'],
+      moderate: ['Deepen technical depth', 'Practise medium-level coding problems, revise DBMS, OS and computer networks, and add a project with real data and a public GitHub repository.']
+    },
+    communication: {
+      weak: ['Work on communication', 'Join group discussions or a speaking club, record yourself answering common HR questions, and read aloud for 15 minutes daily to build fluency and confidence.'],
+      moderate: ['Polish interview communication', 'Practise mock interviews with peers, prepare STAR-format answers for your projects, and work on concise, structured explanations.']
+    },
+    internship: {
+      weak: ['Gain practical experience', 'Apply for virtual or short-term internships (AICTE, Internshala, college MoUs) or contribute to open-source and freelance work. Even a 4–8 week internship adds strong resume value.']
+    }
+  };
+
+  const STRENGTH_TIPS = [
+    ['Keep your edge', 'Your profile is balanced. Keep taking weekly mock tests and coding practice so your scores stay consistent through placement season.'],
+    ['Prepare company-specific', 'Research the hiring process of target companies, practise their past aptitude patterns and prepare to discuss your projects in depth.']
+  ];
+
+  const SAMPLES = [
+    { name: 'Ananya Reddy',   cgpa: 8.70, aptitude: 82, technical: 88, communication: 76, internship: 'yes' },
+    { name: 'Rahul Varma',    cgpa: 6.90, aptitude: 58, technical: 64, communication: 52, internship: 'no'  },
+    { name: 'Sneha Kumari',   cgpa: 7.80, aptitude: 74, technical: 69, communication: 81, internship: 'yes' },
+    { name: 'Karthik Naidu',  cgpa: 9.10, aptitude: 90, technical: 72, communication: 61, internship: 'no'  },
+    { name: 'Divya Prasad',   cgpa: 5.80, aptitude: 66, technical: 55, communication: 70, internship: 'yes' },
+    { name: 'Mohammed Irfan', cgpa: 7.35, aptitude: 61, technical: 79, communication: 68, internship: 'yes' }
+  ];
+
+  /* =========================================================
+   * 2. Helpers
+   * ========================================================= */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const round1 = (n) => Math.round(n * 10) / 10;
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#1f4fd6';
+  }
+
+  function withAlpha(color, alpha) {
+    // Works for #rrggbb; otherwise returns color unchanged.
+    const m = /^#([0-9a-f]{6})$/i.exec(color);
+    if (!m) return color;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+  }
+
+  function formatDate(ts) {
+    try {
+      return new Date(ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function makeId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function firstName(name) {
+    return String(name).trim().split(/\s+/)[0];
+  }
+
+  /* =========================================================
+   * 3. Scoring model
+   * ========================================================= */
+  function factorPercent(key, value) {
+    if (key === 'cgpa') return Math.max(0, Math.min(100, value * 10));
+    if (key === 'internship') return value === 'yes' ? 100 : 0;
+    return Math.max(0, Math.min(100, value));
+  }
+
+  function levelFor(key, pct) {
+    if (key === 'internship') return pct === 100 ? 'strong' : 'weak';
+    if (pct >= 75) return 'strong';
+    if (pct >= 60) return 'moderate';
+    return 'weak';
+  }
+
+  const LEVEL_LABEL = { strong: 'Strong', moderate: 'Moderate', weak: 'Weak' };
+
+  function displayInput(key, value) {
+    if (key === 'cgpa') return Number(value).toFixed(2) + ' / 10';
+    if (key === 'internship') return value === 'yes' ? 'Yes' : 'No';
+    return String(value) + ' / 100';
+  }
+
+  function evaluate(input) {
+    const factors = FACTORS.map((f) => {
+      const value = input[f.key];
+      const pct = factorPercent(f.key, value);
+      const points = pct * f.weight;
+      return {
+        key: f.key,
+        label: f.label,
+        weight: f.weight,
+        value: value,
+        pct: round1(pct),
+        points: round1(points),
+        maxPoints: round1(100 * f.weight),
+        level: levelFor(f.key, pct)
+      };
+    });
+
+    const score = round1(factors.reduce((sum, f) => sum + f.pct * f.weight, 0));
+    const failedGates = GATES.filter((g) => Number(input[g.key]) < g.min).map((g) => g.message);
+    const ready = score >= READY_THRESHOLD && failedGates.length === 0;
+
+    return { factors: factors, score: score, ready: ready, failedGates: failedGates };
+  }
+
+  function buildSuggestions(result) {
+    const items = [];
+    const order = { weak: 0, moderate: 1 };
+    const sorted = result.factors
+      .filter((f) => f.level === 'weak' || f.level === 'moderate')
+      .sort((a, b) => (order[a.level] - order[b.level]) || (b.weight * (100 - b.pct)) - (a.weight * (100 - a.pct)));
+
+    sorted.forEach((f) => {
+      const tip = SUGGESTIONS[f.key] && SUGGESTIONS[f.key][f.level];
+      if (tip) items.push({ level: f.level, title: tip[0], body: tip[1], factor: f.label });
+    });
+
+    if (items.length === 0) {
+      STRENGTH_TIPS.forEach((t) => items.push({ level: 'strong', title: t[0], body: t[1], factor: 'Overall' }));
+    }
+    return items;
+  }
+
+  function buildExplanation(name, result) {
+    const fn = escapeHtml(firstName(name));
+    const numeric = result.factors.filter((f) => f.key !== 'internship');
+    const best = numeric.slice().sort((a, b) => b.pct - a.pct)[0];
+    const lever = result.factors.slice().sort((a, b) => (b.weight * (100 - b.pct)) - (a.weight * (100 - a.pct)))[0];
+    const leverGain = round1(lever.weight * (100 - lever.pct));
+
+    if (result.ready) {
+      return fn + "'s profile meets the readiness benchmark of " + READY_THRESHOLD + '. Strongest area: <strong>' +
+        best.label + ' (' + best.pct + ')</strong>. Largest remaining room for gain is ' + lever.label +
+        (leverGain > 0 ? ' (up to +' + leverGain + ' points).' : '.');
+    }
+    const gap = round1(READY_THRESHOLD - result.score);
+    let text = '';
+    if (gap > 0) {
+      text = fn + ' is <strong>' + gap + ' points</strong> below the readiness benchmark of ' + READY_THRESHOLD + '. ';
+    } else {
+      text = fn + ' clears the score benchmark but does not pass every eligibility gate. ';
+    }
+    text += 'The biggest lever is <strong>' + lever.label + '</strong>, which can add up to +' + leverGain + ' points.';
+    return text;
+  }
+
+  /* =========================================================
+   * 4. Storage (localStorage, wrapped for safety)
+   * ========================================================= */
+  let storageWarned = false;
+
+  function loadHistory() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter((r) => r && r.input && typeof r.score === 'number') : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistory() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      return true;
+    } catch (e) {
+      if (!storageWarned) {
+        storageWarned = true;
+        toast('error', 'Browser storage unavailable', 'Results will be kept only until this page is closed.');
+      }
+      return false;
+    }
+  }
+
+  let history = loadHistory();
+
+  /* =========================================================
+   * 5. Toast messages
+   * ========================================================= */
+  function toast(type, title, message) {
+    const stack = $('#toastStack');
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    const icon = type === 'success' ? '&#10003;' : type === 'error' ? '!' : 'i';
+    el.innerHTML =
+      '<span class="toast-icon" aria-hidden="true">' + icon + '</span>' +
+      '<div><p class="toast-title">' + escapeHtml(title) + '</p>' +
+      (message ? '<p class="toast-msg">' + escapeHtml(message) + '</p>' : '') + '</div>' +
+      '<button type="button" class="toast-close" aria-label="Dismiss">&times;</button>';
+    stack.appendChild(el);
+
+    const remove = () => {
+      if (!el.isConnected) return;
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 200);
+    };
+    el.querySelector('.toast-close').addEventListener('click', remove);
+    setTimeout(remove, type === 'error' ? 5200 : 3800);
+
+    while (stack.children.length > 4) stack.firstElementChild.remove();
+  }
+
+  /* =========================================================
+   * 6. Form handling & validation
+   * ========================================================= */
+  const form = $('#studentForm');
+  const fields = {
+    name: $('#studentName'),
+    cgpa: $('#cgpa'),
+    aptitude: $('#aptitude'),
+    technical: $('#technical'),
+    communication: $('#communication')
+  };
+  const SCORE_KEYS = ['aptitude', 'technical', 'communication'];
+  let submittedOnce = false;
+
+  function getInternship() {
+    const checked = form.querySelector('input[name="internship"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  function validateField(key) {
+    let msg = '';
+    if (key === 'name') {
+      const v = fields.name.value.trim().replace(/\s+/g, ' ');
+      if (!v) msg = 'Enter the student\'s name.';
+      else if (v.length < 2) msg = 'Name must be at least 2 characters.';
+      else if (v.length > 50) msg = 'Name must be 50 characters or fewer.';
+      else if (!/^[A-Za-z][A-Za-z .'-]*$/.test(v)) msg = 'Use letters, spaces, dots, apostrophes or hyphens only.';
+    } else if (key === 'cgpa') {
+      const raw = fields.cgpa.value.trim();
+      const n = Number(raw);
+      if (raw === '') msg = 'Enter the CGPA.';
+      else if (!Number.isFinite(n)) msg = 'CGPA must be a number.';
+      else if (n < 0 || n > 10) msg = 'CGPA must be between 0 and 10.';
+      else if (!/^\d+(\.\d{1,2})?$/.test(raw)) msg = 'Use at most two decimal places, e.g. 8.25.';
+    } else if (SCORE_KEYS.indexOf(key) !== -1) {
+      const raw = fields[key].value.trim();
+      const n = Number(raw);
+      if (raw === '') msg = 'Enter a score from 0 to 100.';
+      else if (!Number.isFinite(n)) msg = 'Score must be a number.';
+      else if (!Number.isInteger(n)) msg = 'Use a whole number, e.g. 72.';
+      else if (n < 0 || n > 100) msg = 'Score must be between 0 and 100.';
+    } else if (key === 'internship') {
+      if (!getInternship()) msg = 'Select Yes or No.';
+    }
+    setFieldState(key, msg);
+    return msg;
+  }
+
+  function setFieldState(key, msg) {
+    const errEl = $('#err-' + key);
+    const wrapper = errEl.closest('.field');
+    errEl.textContent = msg;
+    wrapper.classList.toggle('invalid', !!msg);
+    wrapper.classList.toggle('valid', !msg && key !== 'internship');
+    const input = key === 'internship' ? null : fields[key];
+    if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+
+  function clearFieldStates() {
+    ['name', 'cgpa', 'aptitude', 'technical', 'communication', 'internship'].forEach((k) => {
+      const errEl = $('#err-' + k);
+      errEl.textContent = '';
+      errEl.closest('.field').classList.remove('invalid', 'valid');
+      if (fields[k]) fields[k].removeAttribute('aria-invalid');
+    });
+  }
+
+  function readForm() {
+    return {
+      name: fields.name.value.trim().replace(/\s+/g, ' '),
+      cgpa: Number(fields.cgpa.value),
+      aptitude: Number(fields.aptitude.value),
+      technical: Number(fields.technical.value),
+      communication: Number(fields.communication.value),
+      internship: getInternship()
+    };
+  }
+
+  function fillForm(data) {
+    fields.name.value = data.name;
+    fields.cgpa.value = Number(data.cgpa).toFixed(2);
+    SCORE_KEYS.forEach((k) => {
+      fields[k].value = data[k];
+      syncRange(k);
+    });
+    form.querySelectorAll('input[name="internship"]').forEach((r) => { r.checked = r.value === data.internship; });
+  }
+
+  function syncRange(key) {
+    const range = $('#' + key + 'Range');
+    const n = Number(fields[key].value);
+    if (fields[key].value !== '' && Number.isFinite(n) && n >= 0 && n <= 100) {
+      range.value = Math.round(n);
+    }
+    range.style.setProperty('--fill', range.value + '%');
+  }
+
+  SCORE_KEYS.forEach((k) => {
+    const range = $('#' + k + 'Range');
+    range.addEventListener('input', () => {
+      fields[k].value = range.value;
+      range.style.setProperty('--fill', range.value + '%');
+      if (submittedOnce) validateField(k);
+    });
+    fields[k].addEventListener('input', () => {
+      syncRange(k);
+      if (submittedOnce) validateField(k);
+    });
+    fields[k].addEventListener('blur', () => { if (fields[k].value !== '') validateField(k); });
+  });
+
+  ['name', 'cgpa'].forEach((k) => {
+    fields[k].addEventListener('input', () => { if (submittedOnce) validateField(k); });
+    fields[k].addEventListener('blur', () => { if (fields[k].value !== '') validateField(k); });
+  });
+
+  form.querySelectorAll('input[name="internship"]').forEach((r) => {
+    r.addEventListener('change', () => validateField('internship'));
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submittedOnce = true;
+    const keys = ['name', 'cgpa', 'aptitude', 'technical', 'communication', 'internship'];
+    const errors = keys.filter((k) => validateField(k));
+
+    if (errors.length) {
+      toast('error', 'Check the highlighted fields', errors.length === 1 ? '1 field needs attention.' : errors.length + ' fields need attention.');
+      const first = errors[0];
+      const target = first === 'internship' ? $('#internYes') : fields[first];
+      target.focus();
+      return;
+    }
+
+    const input = readForm();
+    const result = evaluate(input);
+    const record = {
+      id: makeId(),
+      ts: Date.now(),
+      input: input,
+      score: result.score,
+      ready: result.ready,
+      sample: false
+    };
+    history.unshift(record);
+    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    saveHistory();
+
+    renderResult(input, result, { ts: record.ts, preview: false });
+    renderHistory(record.id);
+    renderKpis();
+    renderCharts();
+
+    toast('success', 'Prediction saved',
+      input.name + ': ' + result.score + ' / 100 — ' + (result.ready ? 'Ready' : 'Needs Improvement'));
+
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      $('#resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  form.addEventListener('reset', () => {
+    submittedOnce = false;
+    setTimeout(() => {
+      clearFieldStates();
+      SCORE_KEYS.forEach((k) => {
+        const range = $('#' + k + 'Range');
+        range.value = 60;
+        range.style.setProperty('--fill', '60%');
+      });
+      fields.name.focus();
+    }, 0);
+    toast('info', 'Form cleared', 'Enter a new student profile.');
+  });
+
+  let sampleIndex = 0;
+  $('#fillSampleBtn').addEventListener('click', () => {
+    const s = SAMPLES[sampleIndex % SAMPLES.length];
+    sampleIndex++;
+    fillForm(s);
+    clearFieldStates();
+    toast('info', 'Sample student filled', s.name + ' — select Predict readiness to score this profile.');
+  });
+
+  /* =========================================================
+   * 7. Result rendering
+   * ========================================================= */
+  let currentInput = null;
+  let currentResult = null;
+
+  function renderResult(input, result, opts) {
+    currentInput = input;
+    currentResult = result;
+
+    $('#resultTitle').textContent = input.name;
+    $('#resultMeta').textContent = opts.preview
+      ? 'Example profile shown on first load. Fill the form to assess a student.'
+      : 'Assessed ' + formatDate(opts.ts);
+    $('#resultTag').hidden = !opts.preview;
+
+    // Gauge
+    const C = 2 * Math.PI * 52;
+    const fill = $('#gaugeFill');
+    fill.style.strokeDasharray = C.toFixed(2);
+    fill.style.strokeDashoffset = (C * (1 - result.score / 100)).toFixed(2);
+    fill.style.stroke = result.ready ? cssVar('--ok') : cssVar('--warn');
+    const tick = $('#gaugeTick');
+    tick.setAttribute('transform', 'rotate(' + (READY_THRESHOLD / 100 * 360) + ' 60 60)');
+
+    animateNumber($('#scoreValue'), result.score);
+
+    const pill = $('#statusPill');
+    pill.textContent = result.ready ? 'Ready' : 'Needs Improvement';
+    pill.className = 'status-pill ' + (result.ready ? 'ready' : 'improve');
+
+    $('#summaryExplain').innerHTML = buildExplanation(input.name, result);
+    $('#gateList').innerHTML = result.failedGates.map((g) => '<li>' + escapeHtml(g) + '</li>').join('');
+
+    // Factor table
+    $('#factorBody').innerHTML = result.factors.map((f) =>
+      '<tr>' +
+        '<td>' + f.label + '</td>' +
+        '<td class="mono">' + displayInput(f.key, f.value) + '</td>' +
+        '<td><div class="meter"><div class="meter-track"><span class="meter-fill ' + f.level + '" style="width:' + f.pct + '%"></span></div><span class="meter-val">' + Math.round(f.pct) + '</span></div></td>' +
+        '<td><span class="chip ' + f.level + '">' + (f.key === 'internship' && f.level === 'weak' ? 'Missing' : LEVEL_LABEL[f.level]) + '</span></td>' +
+        '<td class="num">' + Math.round(f.weight * 100) + '%</td>' +
+        '<td class="num">' + f.points.toFixed(1) + ' <span style="color:var(--muted)">/ ' + f.maxPoints + '</span></td>' +
+      '</tr>'
+    ).join('');
+    $('#factorTotal').textContent = result.score.toFixed(1);
+
+    // Suggestions
+    const sugs = buildSuggestions(result);
+    const iconChar = { weak: '!', moderate: '+', strong: '&#10003;' };
+    $('#suggestionList').innerHTML = sugs.map((s) =>
+      '<li><span class="sug-icon ' + s.level + '" aria-hidden="true">' + iconChar[s.level] + '</span>' +
+      '<div><p class="sug-title">' + s.title + ' <span class="chip ' + s.level + '">' + s.factor + '</span></p>' +
+      '<p class="sug-body">' + s.body + '</p></div></li>'
+    ).join('');
+  }
+
+  function animateNumber(el, target) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { el.textContent = target.toFixed(1); return; }
+    const start = performance.now();
+    const from = 0;
+    const dur = 800;
+    function step(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = (from + (target - from) * eased).toFixed(1);
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* =========================================================
+   * 8. KPIs
+   * ========================================================= */
+  function renderKpis() {
+    const n = history.length;
+    $('#kpiCount').textContent = String(n);
+    if (!n) {
+      $('#kpiAvg').textContent = '–';
+      $('#kpiRate').textContent = '–';
+      $('#kpiTop').textContent = '–';
+      return;
+    }
+    const avg = history.reduce((s, r) => s + r.score, 0) / n;
+    const readyCount = history.filter((r) => r.ready).length;
+    const top = Math.max.apply(null, history.map((r) => r.score));
+    $('#kpiAvg').textContent = avg.toFixed(1);
+    $('#kpiRate').textContent = Math.round((readyCount / n) * 100) + '%';
+    $('#kpiTop').textContent = top.toFixed(1);
+  }
+
+  /* =========================================================
+   * 9. History table
+   * ========================================================= */
+  const historyBody = $('#historyBody');
+  const searchInput = $('#historySearch');
+
+  function renderHistory(highlightId) {
+    const q = searchInput.value.trim().toLowerCase();
+    const rows = q ? history.filter((r) => r.input.name.toLowerCase().indexOf(q) !== -1) : history;
+
+    $('#historyCount').textContent = history.length
+      ? history.length + (history.length === 1 ? ' record.' : ' records.')
+      : '';
+
+    const empty = $('#historyEmpty');
+    const tableWrap = historyBody.closest('.table-scroll');
+    $('#historyChartWrap').hidden = history.length === 0;
+
+    if (!rows.length) {
+      historyBody.innerHTML = '';
+      tableWrap.hidden = true;
+      empty.hidden = false;
+      if (history.length && q) {
+        $('#emptyTitle').textContent = 'No matching students';
+        $('#emptySub').textContent = 'No saved result matches “' + searchInput.value.trim() + '”.';
+      } else {
+        $('#emptyTitle').textContent = 'No saved results yet';
+        $('#emptySub').textContent = 'Run a prediction or load the sample records to see the history table and chart.';
+      }
+      return;
+    }
+
+    tableWrap.hidden = false;
+    empty.hidden = true;
+    historyBody.innerHTML = rows.map((r) => {
+      const i = r.input;
+      return '<tr data-id="' + r.id + '"' + (r.id === highlightId ? ' class="highlight"' : '') + '>' +
+        '<td class="name">' + escapeHtml(i.name) + (r.sample ? '<span class="chip sample">Sample</span>' : '') + '</td>' +
+        '<td class="num">' + Number(i.cgpa).toFixed(2) + '</td>' +
+        '<td class="num">' + i.aptitude + '</td>' +
+        '<td class="num">' + i.technical + '</td>' +
+        '<td class="num">' + i.communication + '</td>' +
+        '<td>' + (i.internship === 'yes' ? 'Yes' : 'No') + '</td>' +
+        '<td class="num score-cell">' + r.score.toFixed(1) + '</td>' +
+        '<td><span class="result-badge ' + (r.ready ? 'ready' : 'improve') + '">' + (r.ready ? 'Ready' : 'Needs Improvement') + '</span></td>' +
+        '<td class="date">' + formatDate(r.ts) + '</td>' +
+        '<td><div class="row-actions">' +
+          '<button type="button" class="icon-btn" data-action="view" aria-label="View result for ' + escapeHtml(i.name) + '">View</button>' +
+          '<button type="button" class="icon-btn del" data-action="delete" aria-label="Delete result for ' + escapeHtml(i.name) + '">Delete</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  historyBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = btn.closest('tr').getAttribute('data-id');
+    const rec = history.find((r) => r.id === id);
+    if (!rec) return;
+
+    if (btn.dataset.action === 'view') {
+      const result = evaluate(rec.input);
+      renderResult(rec.input, result, { ts: rec.ts, preview: false });
+      renderCharts();
+      $('#resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('info', 'Showing saved result', rec.input.name + ' — ' + rec.score.toFixed(1) + ' / 100');
+    } else if (btn.dataset.action === 'delete') {
+      history = history.filter((r) => r.id !== id);
+      saveHistory();
+      renderHistory();
+      renderKpis();
+      renderCharts();
+      toast('success', 'Record deleted', rec.input.name + ' was removed from history.');
+    }
+  });
+
+  searchInput.addEventListener('input', () => renderHistory());
+
+  $('#loadSamplesBtn').addEventListener('click', () => {
+    const now = Date.now();
+    const records = SAMPLES.map((s, idx) => {
+      const input = Object.assign({}, s);
+      const result = evaluate(input);
+      return { id: makeId() + idx, ts: now - (SAMPLES.length - idx) * 3600 * 1000, input: input, score: result.score, ready: result.ready, sample: true };
+    }).reverse();
+    history = records.concat(history).slice(0, MAX_HISTORY);
+    saveHistory();
+    renderHistory();
+    renderKpis();
+    renderCharts();
+    toast('success', 'Sample records loaded', SAMPLES.length + ' example students were added to history.');
+  });
+
+  const confirmBar = $('#confirmBar');
+  $('#clearHistoryBtn').addEventListener('click', () => {
+    if (!history.length) {
+      toast('info', 'History is already empty', 'There are no saved results to clear.');
+      return;
+    }
+    confirmBar.hidden = false;
+    $('#confirmClearBtn').focus();
+  });
+  $('#cancelClearBtn').addEventListener('click', () => {
+    confirmBar.hidden = true;
+    $('#clearHistoryBtn').focus();
+  });
+  $('#confirmClearBtn').addEventListener('click', () => {
+    const count = history.length;
+    history = [];
+    saveHistory();
+    confirmBar.hidden = true;
+    searchInput.value = '';
+    renderHistory();
+    renderKpis();
+    renderCharts();
+    toast('success', 'History cleared', count + (count === 1 ? ' record was' : ' records were') + ' deleted from this browser.');
+  });
+
+  /* =========================================================
+   * 10. Model explanation card
+   * ========================================================= */
+  function renderModelCard() {
+    $('#weightBar').innerHTML = FACTORS.map((f) =>
+      '<span style="flex:' + f.weight + ';background:' + cssVar(f.colorVar) + '"></span>').join('');
+    $('#weightList').innerHTML = FACTORS.map((f) =>
+      '<li><span class="dot" style="background:' + cssVar(f.colorVar) + '"></span><span class="w-name">' + f.label +
+      '</span><span class="w-val">' + Math.round(f.weight * 100) + '%</span></li>').join('');
+  }
+
+  /* =========================================================
+   * 11. Charts (Chart.js)
+   * ========================================================= */
+  const charts = { skill: null, radar: null, history: null };
+  const hasChart = typeof window.Chart !== 'undefined';
+
+  function showChartFallback() {
+    ['skillChart', 'radarChart', 'historyChart'].forEach((id) => {
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      const box = canvas.parentElement;
+      box.innerHTML = '<div class="chart-fallback">Charts need an internet connection to load Chart.js. All scores and tables still work.</div>';
+    });
+  }
+
+  function levelColor(level) {
+    return level === 'strong' ? cssVar('--ok') : level === 'moderate' ? cssVar('--warn') : cssVar('--bad');
+  }
+
+  function renderCharts() {
+    if (!hasChart || !currentResult) return;
+
+    const fg = cssVar('--fg');
+    const muted = cssVar('--muted');
+    const grid = cssVar('--border');
+    const primary = cssVar('--primary');
+    const ok = cssVar('--ok');
+    const warn = cssVar('--warn');
+
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = muted;
+
+    const tooltip = {
+      backgroundColor: cssVar('--surface'),
+      titleColor: fg,
+      bodyColor: fg,
+      borderColor: grid,
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 8,
+      displayColors: true
+    };
+
+    const labels = currentResult.factors.map((f) => f.key === 'internship' ? 'Internship' : f.label);
+    const values = currentResult.factors.map((f) => f.pct);
+
+    // --- Skill bar chart ---
+    if (charts.skill) charts.skill.destroy();
+    charts.skill = new Chart(document.getElementById('skillChart'), {
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Score',
+            data: values,
+            backgroundColor: currentResult.factors.map((f) => withAlpha(levelColor(f.level), 0.85)),
+            hoverBackgroundColor: currentResult.factors.map((f) => levelColor(f.level)),
+            borderRadius: 6,
+            maxBarThickness: 46,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Readiness benchmark (' + READY_THRESHOLD + ')',
+            data: labels.map(() => READY_THRESHOLD),
+            borderColor: primary,
+            borderWidth: 2,
+            borderDash: [6, 5],
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            fill: false,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 600 },
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          y: { min: 0, max: 100, ticks: { stepSize: 20, color: muted }, grid: { color: withAlpha(grid, 0.9) || grid }, border: { display: false } },
+          x: { ticks: { color: fg }, grid: { display: false } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: muted, usePointStyle: true, boxWidth: 8 } },
+          tooltip: Object.assign({}, tooltip, {
+            callbacks: {
+              label: (ctx) => {
+                if (ctx.dataset.type === 'line') return ' Benchmark: ' + READY_THRESHOLD;
+                const f = currentResult.factors[ctx.dataIndex];
+                return ' ' + f.pct + ' / 100 · ' + LEVEL_LABEL[f.level] + ' · ' + f.points.toFixed(1) + ' pts';
+              }
+            }
+          })
+        }
+      }
+    });
+
+    // --- Radar chart ---
+    const datasets = [{
+      label: currentInput.name,
+      data: values,
+      borderColor: primary,
+      backgroundColor: withAlpha(primary, 0.18),
+      pointBackgroundColor: primary,
+      borderWidth: 2,
+      pointRadius: 3
+    }];
+    if (history.length) {
+      const avg = FACTORS.map((f) => round1(history.reduce((s, r) => s + factorPercent(f.key, r.input[f.key]), 0) / history.length));
+      datasets.push({
+        label: 'History average (' + history.length + ')',
+        data: avg,
+        borderColor: warn,
+        backgroundColor: withAlpha(warn, 0.10),
+        pointBackgroundColor: warn,
+        borderWidth: 2,
+        borderDash: [5, 4],
+        pointRadius: 3
+      });
+    }
+    if (charts.radar) charts.radar.destroy();
+    charts.radar = new Chart(document.getElementById('radarChart'), {
+      type: 'radar',
+      data: { labels: labels, datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 600 },
+        scales: {
+          r: {
+            min: 0, max: 100,
+            ticks: { stepSize: 25, display: false },
+            grid: { color: grid },
+            angleLines: { color: grid },
+            pointLabels: { color: fg, font: { size: 11.5, weight: '600' } }
+          }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: muted, usePointStyle: true, boxWidth: 8 } },
+          tooltip: tooltip
+        }
+      }
+    });
+
+    // --- History chart ---
+    if (charts.history) { charts.history.destroy(); charts.history = null; }
+    if (history.length) {
+      const recent = history.slice(0, 15).reverse();
+      charts.history = new Chart(document.getElementById('historyChart'), {
+        data: {
+          labels: recent.map((r) => firstName(r.input.name)),
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Readiness score',
+              data: recent.map((r) => r.score),
+              backgroundColor: recent.map((r) => withAlpha(r.ready ? ok : warn, 0.85)),
+              hoverBackgroundColor: recent.map((r) => r.ready ? ok : warn),
+              borderRadius: 5,
+              maxBarThickness: 38,
+              order: 2
+            },
+            {
+              type: 'line',
+              label: 'Benchmark (' + READY_THRESHOLD + ')',
+              data: recent.map(() => READY_THRESHOLD),
+              borderColor: primary,
+              borderWidth: 2,
+              borderDash: [6, 5],
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 500 },
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            y: { min: 0, max: 100, ticks: { stepSize: 25, color: muted }, grid: { color: grid }, border: { display: false } },
+            x: { ticks: { color: fg, maxRotation: 0, autoSkip: true }, grid: { display: false } }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: Object.assign({}, tooltip, {
+              callbacks: {
+                title: (items) => recent[items[0].dataIndex].input.name,
+                label: (ctx) => {
+                  if (ctx.dataset.type === 'line') return ' Benchmark: ' + READY_THRESHOLD;
+                  const r = recent[ctx.dataIndex];
+                  return ' ' + r.score.toFixed(1) + ' · ' + (r.ready ? 'Ready' : 'Needs Improvement');
+                }
+              }
+            })
+          }
+        }
+      });
+    }
+  }
+
+  // Re-draw charts and model colors when the theme changes.
+  function onThemeChange() {
+    renderModelCard();
+    if (currentResult) {
+      $('#gaugeFill').style.stroke = currentResult.ready ? cssVar('--ok') : cssVar('--warn');
+    }
+    renderCharts();
+  }
+  try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange);
+  } catch (e) { /* older browsers */ }
+  new MutationObserver(onThemeChange).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* =========================================================
+   * 12. Initial state
+   * ========================================================= */
+  function init() {
+    renderModelCard();
+    if (!hasChart) showChartFallback();
+
+    // Start in a working state: show the latest saved result, or an example.
+    if (history.length) {
+      const latest = history[0];
+      fillForm(latest.input);
+      renderResult(latest.input, evaluate(latest.input), { ts: latest.ts, preview: false });
+    } else {
+      const example = SAMPLES[0];
+      fillForm(example);
+      sampleIndex = 1;
+      renderResult(example, evaluate(example), { preview: true });
+    }
+    SCORE_KEYS.forEach(syncRange);
+    renderHistory();
+    renderKpis();
+    renderCharts();
+  }
+
+  init();
+
+  // Expose the pure model for testing in the browser console.
+  window.PlaceReady = { evaluate: evaluate, FACTORS: FACTORS, READY_THRESHOLD: READY_THRESHOLD };
+})();
+
+</script>
+</body>
+</html>
